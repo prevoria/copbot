@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Copilot-Integrated AI Chatbot</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .chat-container {
+            height: calc(100vh - 80px);
+        }
+        .message-bubble {
+            max-width: 80%;
+            word-wrap: break-word;
+        }
+        .typing-indicator {
+            display: none;
+        }
+        .typing-indicator.show {
+            display: block;
+        }
+        .source-card {
+            transition: all 0.3s ease;
+        }
+        .source-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+        }
+        .copilot-sidebar {
+            background: #f8f9fa;
+            border-left: 1px solid #e5e7eb;
+        }
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+        }
+        .status-online {
+            background-color: #10b981;
+        }
+        .status-offline {
+            background-color: #6b7280;
+        }
+    </style>
+</head>
+<body class="bg-white">
+    <!-- Main Layout -->
+    <div class="flex h-screen bg-white">
+        <!-- Left Sidebar - Data Sources -->
+        <div class="w-80 bg-white border-r border-gray-200 flex flex-col">
+            <!-- Header -->
+            <div class="p-4 border-b border-gray-200">
+                <div class="flex items-center justify-between">
+                    <h1 class="text-xl font-semibold text-gray-900">AI Assistant</h1>
+                    <button id="settingsBtn" class="p-2 text-gray-600 hover:text-gray-900 rounded-lg hover:bg-gray-100">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Data Sources -->
+            <div class="p-4 border-b border-gray-200">
+                <h3 class="text-sm font-medium text-gray-700 mb-3">Data Sources</h3>
+                <div id="sourcesList" class="space-y-2">
+                    <!-- Sources will be loaded here -->
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="p-4">
+                <h4 class="text-sm font-medium text-gray-700 mb-3">Quick Actions</h4>
+                <button id="newChatBtn" class="w-full bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors flex items-center justify-center">
+                    <i class="fas fa-plus mr-2"></i>New Chat
+                </button>
+            </div>
+
+            <!-- Status -->
+            <div class="mt-auto p-4 border-t border-gray-200">
+                <div class="flex items-center space-x-2">
+                    <div class="status-indicator status-online"></div>
+                    <span class="text-sm text-gray-600">Powered by GPT-4</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Chat Area -->
+        <div class="flex-1 flex flex-col">
+            <!-- Chat Header -->
+            <div class="p-4 border-b border-gray-200 bg-white">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-lg font-semibold text-gray-900">AI Assistant</h2>
+                    <div class="flex items-center space-x-2">
+                        <div class="status-indicator status-online"></div>
+                        <span class="text-sm text-gray-500">Online</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chat Messages -->
+            <div id="chatContainer" class="flex-1 overflow-y-auto p-4 space-y-4">
+                <div class="text-center text-gray-500 py-12">
+                    <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-robot text-blue-600 text-2xl"></i>
+                    </div>
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Welcome to AI Assistant</h3>
+                    <p class="text-gray-500">Start a conversation by typing your question below</p>
+                </div>
+            </div>
+
+            <!-- Typing Indicator -->
+            <div id="typingIndicator" class="typing-indicator px-4 py-2">
+                <div class="flex items-center space-x-2">
+                    <div class="flex space-x-1">
+                        <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce"></div>
+                        <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.1s"></div>
+                        <div class="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                    </div>
+                    <span class="text-sm text-gray-500">AI is thinking...</span>
+                </div>
+            </div>
+
+            <!-- Chat Input -->
+            <div class="p-4 border-t border-gray-200 bg-white">
+                <div class="flex space-x-3">
+                    <div class="flex-1">
+                        <textarea 
+                            id="messageInput" 
+                            placeholder="Ask me anything about your data..."
+                            class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                            rows="2"
+                        ></textarea>
+                    </div>
+                    <button 
+                        id="sendBtn" 
+                        class="bg-blue-600 text-white px-6 py-3 rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+                    >
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+                <div class="mt-2 text-xs text-gray-500">
+                    Press Ctrl+Enter to send, or click the send button
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Sidebar - CoPilot -->
+        <div class="w-80 copilot-sidebar flex flex-col">
+            <!-- CoPilot Header -->
+            <div class="p-4 border-b border-gray-200">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-lg font-semibold text-gray-900">CoPilot</h3>
+                    <div class="flex items-center space-x-2">
+                        <button class="p-1 text-gray-600 hover:text-gray-900">
+                            <i class="fas fa-external-link-alt text-sm"></i>
+                        </button>
+                        <button class="p-1 text-gray-600 hover:text-gray-900">
+                            <i class="fas fa-ellipsis-h text-sm"></i>
+                        </button>
+                        <button class="p-1 text-gray-600 hover:text-gray-900 bg-red-100 hover:bg-red-200 rounded-full w-6 h-6 flex items-center justify-center">
+                            <i class="fas fa-times text-xs text-red-600"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CoPilot Greeting -->
+            <div class="p-4">
+                <h4 class="text-xl font-bold text-gray-900 mb-4">Hey Sarath, what's on your mind today?</h4>
+                
+                <!-- Quick Actions -->
+                <div class="space-y-2 mb-6">
+                    <button class="w-full text-left p-3 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors text-sm">
+                        Create a summary of this page
+                    </button>
+                    <button class="w-full text-left p-3 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors text-sm">
+                        Expand on this topic
+                    </button>
+                </div>
+
+                <!-- CoPilot Input -->
+                <div class="relative">
+                    <input 
+                        type="text" 
+                        placeholder="Message Copilot or @ mention a tab"
+                        class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    />
+                    <div class="absolute right-3 top-1/2 transform -translate-y-1/2">
+                        <!-- Copilot Logo -->
+                        <div class="w-6 h-6 bg-gradient-to-r from-blue-400 via-purple-500 to-pink-500 rounded-full flex items-center justify-center">
+                            <div class="w-4 h-4 bg-white rounded-full flex items-center justify-center">
+                                <div class="w-2 h-2 bg-gradient-to-r from-blue-400 via-purple-500 to-pink-500 rounded-full"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settingsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50">
+        <div class="flex items-center justify-center min-h-screen p-4">
+            <div class="bg-white rounded-lg shadow-xl max-w-md w-full">
+                <div class="px-6 py-4 border-b">
+                    <h3 class="text-lg font-semibold text-gray-900">Settings</h3>
+                </div>
+                <div class="px-6 py-4 space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Max Sources</label>
+                        <input 
+                            type="number" 
+                            id="maxSources" 
+                            value="5" 
+                            min="1" 
+                            max="20"
+                            class="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        >
+                    </div>
+                    <div>
+                        <label class="flex items-center">
+                            <input 
+                                type="checkbox" 
+                                id="includeMetadata" 
+                                checked
+                                class="mr-2"
+                            >
+                            <span class="text-sm text-gray-700">Include metadata in responses</span>
+                        </label>
+                    </div>
+                </div>
+                <div class="px-6 py-4 border-t flex justify-end space-x-3">
+                    <button id="cancelSettings" class="px-4 py-2 text-gray-700 border border-gray-300 rounded-md hover:bg-gray-50">
+                        Cancel
+                    </button>
+                    <button id="saveSettings" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700">
+                        Save
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class ChatBot {
+            constructor() {
+                this.conversationId = null;
+                this.isLoading = false;
+                this.settings = {
+                    maxSources: 5,
+                    includeMetadata: true
+                };
+                
+                this.initializeEventListeners();
+                this.loadSources();
+                this.initializeCoPilot();
+            }
+
+            initializeEventListeners() {
+                // Send button
+                document.getElementById('sendBtn').addEventListener('click', () => this.sendMessage());
+                
+                // Enter key to send
+                document.getElementById('messageInput').addEventListener('keydown', (e) => {
+                    if (e.ctrlKey && e.key === 'Enter') {
+                        this.sendMessage();
+                    }
+                });
+
+                // Settings
+                document.getElementById('settingsBtn').addEventListener('click', () => this.showSettings());
+                document.getElementById('cancelSettings').addEventListener('click', () => this.hideSettings());
+                document.getElementById('saveSettings').addEventListener('click', () => this.saveSettings());
+
+                // New chat
+                document.getElementById('newChatBtn').addEventListener('click', () => this.startNewChat());
+            }
+
+            async loadSources() {
+                try {
+                    const response = await fetch('/api/v1/sources');
+                    const data = await response.json();
+                    this.displaySources(data.sources);
+                } catch (error) {
+                    console.error('Failed to load sources:', error);
+                }
+            }
+
+            displaySources(sources) {
+                const sourcesList = document.getElementById('sourcesList');
+                sourcesList.innerHTML = '';
+
+                sources.forEach(source => {
+                    const sourceElement = document.createElement('div');
+                    sourceElement.className = 'flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg transition-colors';
+                    sourceElement.innerHTML = `
+                        <div class="flex items-center">
+                            <div class="status-indicator status-online mr-3"></div>
+                            <div>
+                                <div class="text-sm font-medium text-gray-900">${source.name}</div>
+                                <div class="text-xs text-gray-500">${source.source_type}</div>
+                            </div>
+                        </div>
+                    `;
+                    sourcesList.appendChild(sourceElement);
+                });
+            }
+
+            initializeCoPilot() {
+                // Initialize CoPilot functionality
+                const copilotInput = document.querySelector('.copilot-sidebar input');
+                const copilotButtons = document.querySelectorAll('.copilot-sidebar button');
+                
+                // CoPilot input functionality
+                if (copilotInput) {
+                    copilotInput.addEventListener('keypress', (e) => {
+                        if (e.key === 'Enter') {
+                            const message = copilotInput.value.trim();
+                            if (message) {
+                                this.sendCoPilotMessage(message);
+                                copilotInput.value = '';
+                            }
+                        }
+                    });
+                }
+
+                // CoPilot quick action buttons
+                copilotButtons.forEach(button => {
+                    if (button.textContent.includes('Create a summary')) {
+                        button.addEventListener('click', () => {
+                            this.sendCoPilotMessage('Create a summary of this page');
+                        });
+                    } else if (button.textContent.includes('Expand on this topic')) {
+                        button.addEventListener('click', () => {
+                            this.sendCoPilotMessage('Expand on this topic');
+                        });
+                    }
+                });
+            }
+
+            sendCoPilotMessage(message) {
+                // Send CoPilot message to main chat
+                document.getElementById('messageInput').value = message;
+                this.sendMessage();
+            }
+
+            async sendMessage() {
+                const input = document.getElementById('messageInput');
+                const message = input.value.trim();
+                
+                if (!message || this.isLoading) return;
+
+                // Clear input
+                input.value = '';
+                
+                // Add user message to chat
+                this.addMessage('user', message);
+                
+                // Show typing indicator
+                this.showTypingIndicator();
+                
+                try {
+                    const response = await this.processQuery(message);
+                    this.hideTypingIndicator();
+                    this.addMessage('assistant', response.message, response.sources);
+                } catch (error) {
+                    this.hideTypingIndicator();
+                    this.addMessage('assistant', 'Sorry, I encountered an error processing your request. Please try again.');
+                    console.error('Chat error:', error);
+                }
+            }
+
+            async processQuery(message) {
+                const response = await fetch('/api/v1/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + this.getAuthToken()
+                    },
+                    body: JSON.stringify({
+                        message: message,
+                        conversation_id: this.conversationId,
+                        user_id: this.getUserId(),
+                        max_sources: this.settings.maxSources,
+                        include_metadata: this.settings.includeMetadata
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to process query');
+                }
+
+                return await response.json();
+            }
+
+            addMessage(role, content, sources = []) {
+                const chatContainer = document.getElementById('chatContainer');
+                
+                // Remove empty state if it exists
+                const emptyState = chatContainer.querySelector('.text-center');
+                if (emptyState) {
+                    emptyState.remove();
+                }
+
+                const messageDiv = document.createElement('div');
+                messageDiv.className = `flex ${role === 'user' ? 'justify-end' : 'justify-start'}`;
+                
+                const bubbleClass = role === 'user' 
+                    ? 'bg-blue-600 text-white' 
+                    : 'bg-gray-100 text-gray-900';
+                
+                messageDiv.innerHTML = `
+                    <div class="message-bubble ${bubbleClass} px-4 py-3 rounded-lg">
+                        <div class="prose prose-sm max-w-none">
+                            ${this.formatMessage(content)}
+                        </div>
+                        ${sources.length > 0 ? this.createSourcesSection(sources) : ''}
+                    </div>
+                `;
+                
+                chatContainer.appendChild(messageDiv);
+                chatContainer.scrollTop = chatContainer.scrollHeight;
+            }
+
+            formatMessage(content) {
+                // Simple markdown-like formatting
+                return content
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                    .replace(/\n/g, '<br>');
+            }
+
+            createSourcesSection(sources) {
+                if (sources.length === 0) return '';
+
+                return `
+                    <div class="mt-4 pt-4 border-t border-gray-200">
+                        <h4 class="text-sm font-medium text-gray-700 mb-2">Sources:</h4>
+                        <div class="space-y-2">
+                            ${sources.map(source => `
+                                <div class="source-card bg-white p-3 rounded border border-gray-200">
+                                    <div class="flex items-start justify-between">
+                                        <div class="flex-1">
+                                            <h5 class="text-sm font-medium text-gray-900">${source.source_name}</h5>
+                                            <p class="text-xs text-gray-600 mt-1">${source.source_type}</p>
+                                            ${source.excerpt ? `<p class="text-xs text-gray-500 mt-1">${source.excerpt}</p>` : ''}
+                                        </div>
+                                        <div class="flex items-center space-x-2 ml-3">
+                                            <span class="text-xs text-gray-500">${Math.round(source.relevance_score * 100)}%</span>
+                                            ${source.source_url ? `<a href="${source.source_url}" target="_blank" class="text-blue-600 hover:text-blue-800"><i class="fas fa-external-link-alt"></i></a>` : ''}
+                                        </div>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+                `;
+            }
+
+            showTypingIndicator() {
+                document.getElementById('typingIndicator').classList.add('show');
+                this.isLoading = true;
+            }
+
+            hideTypingIndicator() {
+                document.getElementById('typingIndicator').classList.remove('show');
+                this.isLoading = false;
+            }
+
+            showSettings() {
+                document.getElementById('settingsModal').classList.remove('hidden');
+            }
+
+            hideSettings() {
+                document.getElementById('settingsModal').classList.add('hidden');
+            }
+
+            saveSettings() {
+                this.settings.maxSources = parseInt(document.getElementById('maxSources').value);
+                this.settings.includeMetadata = document.getElementById('includeMetadata').checked;
+                this.hideSettings();
+            }
+
+            startNewChat() {
+                this.conversationId = null;
+                document.getElementById('chatContainer').innerHTML = `
+                    <div class="text-center text-gray-500 py-8">
+                        <i class="fas fa-comments text-4xl mb-4"></i>
+                        <p>Start a conversation by typing your question below</p>
+                    </div>
+                `;
+            }
+
+            getAuthToken() {
+                // In a real application, this would get the token from localStorage or cookies
+                return 'demo-token';
+            }
+
+            getUserId() {
+                // In a real application, this would get the user ID from the authentication system
+                return 'demo-user';
+            }
+        }
+
+        // Initialize the chatbot when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new ChatBot();
+        });
+    </script>
+</body>
+</html>
+
